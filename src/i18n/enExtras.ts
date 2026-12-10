@@ -558,6 +558,7 @@ export const englishExtras: Readonly<Record<string, string>> = {
   "Exporter Excel (.xlsx)": "Export Excel (.xlsx)",
   "Groupe": "Group",
   "Non affectée": "Unplaced",
+  "Version de fichier non prise en charge (attendu : {0}).": "Unsupported file version (expected: {0}).",
   "Personnalisez votre note libre.": "Customize your free-form note.",
   "Personnalisez la carte mémo ou l'affichage MLD interactif.": "Customize the memo card or interactive MLD display.",
   "Cette édition Mode Contrôle est dédiée aux évaluations et examens en classe à l'EPSI. Elle conserve le dictionnaire des données indépendant, la création et l'édition complète du MCD (entités, attributs, associations, cardinalités, héritage X/T/XT), la saisie manuelle des modules MLD/MPD/SQL/Code, la sauvegarde de copie et l'export PNG, tout en désactivant la génération automatique et les vérifications.": "This Exam Mode edition is dedicated to in-class assessments at EPSI. It keeps an independent data dictionary, full MCD creation and editing (entities, attributes, associations, cardinalities, X/T/XT inheritance), manual MLD/MPD/SQL/Code entry, copy saving and PNG export, while disabling automatic generation and validation."

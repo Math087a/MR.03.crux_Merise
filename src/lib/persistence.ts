@@ -27,8 +27,6 @@ import type { MpdSettings } from '../model/mpd'
  * `mpd` : la seule partie éditable du MPD (dialecte et surcharges de
  * types), la structure restant dérivée du MCD. Champ optionnel `name` :
  * le nom du document, conservé d'un export à une réimportation.
- * Version 1 (attributs définis en ligne) : encore ouvrable, migrée
- * automatiquement à la lecture.
  */
 export const MERIZ_FORMAT = 'meriz-mcd'
 export const MERIZ_VERSION = 2
@@ -196,97 +194,6 @@ function isLayout(value: unknown): value is McdLayout {
 }
 
 /* ------------------------------------------------------------------ */
-/* Version 1 : attributs définis en ligne, migrés vers le dictionnaire */
-
-interface LegacyAttribute {
-  id: string
-  name: string
-  type: Property['type']
-  isIdentifier: boolean
-}
-
-function isLegacyAttribute(value: unknown): value is LegacyAttribute {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    isAttributeType(value.type) &&
-    typeof value.isIdentifier === 'boolean'
-  )
-}
-
-interface LegacyOwner {
-  id: string
-  name: string
-  attributes: LegacyAttribute[]
-}
-
-function isLegacyEntity(value: unknown): value is LegacyOwner {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    Array.isArray(value.attributes) &&
-    value.attributes.every(isLegacyAttribute)
-  )
-}
-
-function isLegacyAssociation(value: unknown): value is LegacyOwner & { legs: Leg[] } {
-  if (!isRecord(value)) {
-    return false
-  }
-  const legs = value.legs
-  return Array.isArray(legs) && legs.every(isLeg) && isLegacyEntity(value)
-}
-
-/**
- * Migration v1 → v2 : chaque attribut en ligne devient une propriété
- * du dictionnaire (id conservé) référencée par son porteur d'origine.
- * Deux attributs homonymes ne peuvent pas fusionner (une propriété se
- * place au plus une fois) : le second est suffixé du nom du porteur.
- */
-function migrateV1(entities: LegacyOwner[], associations: (LegacyOwner & { legs: Leg[] })[]): Mcd {
-  const properties: Property[] = []
-  const usedNames = new Set<string>()
-  const uniquePropertyName = (name: string, ownerName: string): string => {
-    let candidate = name
-    if (usedNames.has(candidate.toLowerCase())) {
-      candidate = `${name}_${ownerName}`
-    }
-    let n = 2
-    while (usedNames.has(candidate.toLowerCase())) {
-      candidate = `${name}_${ownerName}${n}`
-      n += 1
-    }
-    usedNames.add(candidate.toLowerCase())
-    return candidate
-  }
-  const toRefs = (attributes: LegacyAttribute[], ownerName: string): PropertyRef[] =>
-    attributes.map((attribute) => {
-      properties.push({
-        id: attribute.id,
-        name: uniquePropertyName(attribute.name, ownerName),
-        type: attribute.type,
-      })
-      return { propertyId: attribute.id, isIdentifier: attribute.isIdentifier }
-    })
-
-  const migratedEntities: Entity[] = entities.map((e) => ({
-    id: e.id,
-    name: e.name,
-    attributes: toRefs(e.attributes, e.name),
-  }))
-  const migratedAssociations: Association[] = associations.map((a) => ({
-    id: a.id,
-    name: a.name,
-    attributes: toRefs(a.attributes, a.name),
-    legs: a.legs,
-  }))
-
-  return { properties, entities: migratedEntities, associations: migratedAssociations }
-}
-
-/* ------------------------------------------------------------------ */
 
 /**
  * Contrôle de forme d'un fichier ouvert. Ne lève jamais d'exception :
@@ -324,34 +231,10 @@ export function parseModelFile(text: string): ParseResult {
     return { ok: false, error: t("Les positions du fichier (layout) sont mal formées.") }
   }
 
-  if (raw.version === 1) {
-    // Ancien format : attributs en ligne, migrés vers le dictionnaire.
-    const entities: LegacyOwner[] = []
-    for (const value of rawMcd.entities) {
-      if (!isLegacyEntity(value)) {
-        return { ok: false, error: t("Le fichier (version 1) contient une entité mal formée.") }
-      }
-      entities.push(value)
-    }
-    const associations: (LegacyOwner & { legs: Leg[] })[] = []
-    for (const value of rawMcd.associations) {
-      if (!isLegacyAssociation(value)) {
-        return { ok: false, error: t("Le fichier (version 1) contient une association mal formée.") }
-      }
-      associations.push(value)
-    }
-    return {
-      ok: true,
-      state: { mcd: migrateV1(entities, associations), layout: raw.layout },
-      mpdSettings: null,
-      name: null,
-    }
-  }
-
   if (raw.version !== MERIZ_VERSION) {
     return {
       ok: false,
-      error: t("Version de fichier non prise en charge (attendu : {0} ou 1).", [MERIZ_VERSION]),
+      error: t("Version de fichier non prise en charge (attendu : {0}).", [MERIZ_VERSION]),
     }
   }
 
