@@ -36,11 +36,7 @@ export function AssociationNode({ data, selected, isConnectable }: NodeProps<Ass
           : 'border-line-strong'
       } bg-accent-soft`}
     >
-      <div
-        className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${
-          hasComments ? 'justify-start' : 'justify-center'
-        }`}
-      >
+      <div className="flex items-center justify-center gap-2 text-sm font-semibold tracking-tight">
         <span className="whitespace-nowrap">{association.name}</span>
         {hasComments && (
           <button
