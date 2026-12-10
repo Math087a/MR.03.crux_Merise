@@ -521,7 +521,7 @@ describe('document Yjs, double ensemencement', () => {
 
     const vuPremier = premier.snapshot().mcd.entities.map((entity) => entity.name)
     const vuSecond = second.snapshot().mcd.entities.map((entity) => entity.name)
-    expect(vuPremier).toContain('Acheteur')
+    expect(vuPremier).toContain('ACHETEUR')
     expect(vuPremier).toHaveLength(3)
     expect(vuSecond).toEqual(vuPremier)
     premier.destroy()
@@ -553,7 +553,7 @@ describe('document Yjs, double ensemencement', () => {
 
     arrivant.sync.applyRemote(premier.sync.diffSince(arrivant.sync.stateVector()))
 
-    expect(arrivant.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+    expect(arrivant.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
     expect(arrivant.snapshot().mcd.entities).toHaveLength(premier.snapshot().mcd.entities.length)
     premier.destroy()
     arrivant.destroy()
@@ -580,7 +580,7 @@ describe('document Yjs, historique', () => {
 
     doc.undo()
     expect(doc.snapshot().mcd.entities.find((e) => e.id === 'ent-commande')!.name).toBe('Commande')
-    expect(doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+    expect(doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
     doc.undo()
     expect(doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Client')
     doc.destroy()

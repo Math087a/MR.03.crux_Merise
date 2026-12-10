@@ -48,8 +48,8 @@ export function ExamDictionaryView({ exam, dispatch, readOnly = false }: ExamDic
   const handleAddTable = () => {
     if (readOnly) return
     let idx = dictTables.length + 1
-    while (dictTables.includes(`Entite ${idx}`)) idx += 1
-    updateExam({ dictTables: [...dictTables, `Entite ${idx}`] })
+    while (dictTables.includes(`ENTITE ${idx}`)) idx += 1
+    updateExam({ dictTables: [...dictTables, `ENTITE ${idx}`] })
     setTab('tables')
   }
 
@@ -88,7 +88,8 @@ export function ExamDictionaryView({ exam, dispatch, readOnly = false }: ExamDic
   }
 
   const handleRenameGroup = (kind: 'table' | 'association', oldName: string, newName: string) => {
-    const trimmed = newName.trim()
+    const rawTrimmed = newName.trim()
+    const trimmed = kind === 'table' ? rawTrimmed.toLocaleUpperCase() : rawTrimmed
     if (readOnly || !trimmed || trimmed === oldName) return
     const list = kind === 'table' ? dictTables : dictAssociations
     if (list.includes(trimmed)) return

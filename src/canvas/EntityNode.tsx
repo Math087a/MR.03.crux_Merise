@@ -35,8 +35,12 @@ export function EntityNode({ data, selected, isConnectable }: NodeProps<EntityFl
           : 'border-line-strong'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 rounded-t-node border-b border-line bg-accent-soft px-3 py-2 text-sm font-semibold tracking-tight text-ink">
-        <span className="flex-1 whitespace-nowrap text-center">{entity.name}</span>
+      <div
+        className={`flex items-center gap-2 rounded-t-node border-b border-line bg-accent-soft px-3 py-2 text-sm font-semibold tracking-tight text-ink ${
+          hasComments ? 'justify-start' : 'justify-center'
+        }`}
+      >
+        <span className="whitespace-nowrap">{entity.name}</span>
         {hasComments && (
           <button
             type="button"

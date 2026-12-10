@@ -202,7 +202,7 @@ function reduceModel(state: McdEditorState, action: McdAction): McdEditorState {
       const entity: Entity = {
         id: newId(),
         name: nextName(
-          t("Entite"),
+          t("Entite").toLocaleUpperCase(),
           state.mcd.entities.map((e) => e.name),
         ),
         attributes: [{ propertyId: property.id, isIdentifier: true }],
@@ -356,7 +356,7 @@ function reduceModel(state: McdEditorState, action: McdAction): McdEditorState {
     }
 
     case 'RENAME_ENTITY': {
-      return withEntity(state, action.id, (e) => ({ ...e, name: action.name }))
+      return withEntity(state, action.id, (e) => ({ ...e, name: action.name.toLocaleUpperCase() }))
     }
 
     case 'RENAME_ASSOCIATION': {

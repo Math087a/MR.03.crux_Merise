@@ -179,7 +179,7 @@ describe('co-édition entre pairs d’un groupe', () => {
     second.provider.start()
     // Le second a reçu le modèle : il n'adopte donc pas, et le
     // renommage du premier survit chez les deux.
-    expect(second.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+    expect(second.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
     expect(second.doc.snapshot()).toEqual(premier.doc.snapshot())
   })
 })
@@ -250,7 +250,7 @@ describe('co-édition, les deux écrivent', () => {
 
     eleve.doc.apply({ type: 'RENAME_ENTITY', id: 'ent-client', name: 'Acheteur' })
 
-    expect(prof.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+    expect(prof.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
   })
 
   it('fusionne deux modifications croisées sans rien perdre', () => {
@@ -261,7 +261,7 @@ describe('co-édition, les deux écrivent', () => {
 
     for (const pair of [eleve, prof]) {
       const snapshot = pair.doc.snapshot()
-      expect(snapshot.mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+      expect(snapshot.mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
       expect(snapshot.mcd.associations[0]!.name).toBe('commander')
     }
     expect(eleve.doc.snapshot()).toEqual(prof.doc.snapshot())
@@ -277,7 +277,7 @@ describe('co-édition, les deux écrivent', () => {
 
     expect(eleve.doc.snapshot().mcd.entities).toHaveLength(3)
     expect(prof.doc.snapshot().mcd.entities).toHaveLength(3)
-    expect(prof.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-commande')!.name).toBe('Achat')
+    expect(prof.doc.snapshot().mcd.entities.find((e) => e.id === 'ent-commande')!.name).toBe('ACHAT')
     expect(eleve.doc.snapshot()).toEqual(prof.doc.snapshot())
   })
 
@@ -303,7 +303,7 @@ describe('co-édition, les deux écrivent', () => {
     const apres = prof.doc.snapshot()
     expect(apres.mcd.associations[0]!.name).toBe('passer')
     // Le renommage de l'élève est intact, des deux côtés.
-    expect(apres.mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('Acheteur')
+    expect(apres.mcd.entities.find((e) => e.id === 'ent-client')!.name).toBe('ACHETEUR')
     expect(eleve.doc.snapshot()).toEqual(apres)
   })
 
@@ -815,7 +815,7 @@ describe('continuité de la correction et du crayon', () => {
     expect(owner.provider.others().some((other) => other.user.id === PROF.id)).toBe(true)
     const entity = prof.doc.snapshot().mcd.entities[0]!
     prof.doc.apply({ type: 'RENAME_ENTITY', id: entity.id, name: 'Correction partagée' })
-    expect(owner.doc.snapshot().mcd.entities[0]?.name).toBe('Correction partagée')
+    expect(owner.doc.snapshot().mcd.entities[0]?.name).toBe('CORRECTION PARTAGÉE')
     expect(owner.doc.snapshot().mcd.entities).toHaveLength(count)
     prof.provider.stop()
     prof.provider = make(true)
