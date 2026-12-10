@@ -1,7 +1,7 @@
 import { t } from "../i18n/runtime"
 import { useLanguage } from "../lib/useLanguage"
 import { useState } from 'react'
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import type { ViewId, ViewInfo } from './views'
 import { FOOTER_VIEWS, VIEWS } from './views'
 
@@ -141,9 +141,12 @@ export function NavRail({ activeView, onSelectView, allowedViews }: NavRailProps
     }
     const onUp = () => {
       separator.removeEventListener('pointermove', onMove)
+      separator.removeEventListener('pointerup', onUp)
+      separator.removeEventListener('pointercancel', onUp)
     }
     separator.addEventListener('pointermove', onMove)
-    separator.addEventListener('pointerup', onUp, { once: true })
+    separator.addEventListener('pointerup', onUp)
+    separator.addEventListener('pointercancel', onUp)
   }
 
   const onSeparatorKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -160,10 +163,10 @@ export function NavRail({ activeView, onSelectView, allowedViews }: NavRailProps
     <div className="flex shrink-0">
       <nav
         aria-label={t("Vues")}
-        style={collapsed ? undefined : { width: railWidth }}
-        className={`flex shrink-0 flex-col border-r border-line bg-shell ${collapsed ? 'w-14' : 'max-w-[40vw] md:w-52'}`}
+        style={collapsed ? undefined : ({ '--rail-w': `${railWidth}px` } as CSSProperties)}
+        className={`flex shrink-0 flex-col border-r border-line bg-shell ${collapsed ? 'w-14' : 'w-14 md:w-[var(--rail-w)]'}`}
       >
-        <div className={`flex items-center border-b border-line px-2 py-1.5 ${collapsed ? 'justify-center' : 'justify-between'}`}>
+        <div className={`hidden md:flex items-center border-b border-line px-2 py-1.5 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           {!collapsed && <span className="truncate px-1 text-xs font-semibold text-ink-soft">{t("Navigation")}</span>}
           <button
             type="button"
