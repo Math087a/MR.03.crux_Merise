@@ -393,6 +393,7 @@ export function Editor({
           exportModel={interfaceSettings?.export_model ?? true}
           state={state}
           mpdSettings={mpdSettings}
+          documentId={openedDocument.meta.id}
           documentName={openedDocument.meta.name}
           onRename={onRename}
           onBackToDocuments={() => {

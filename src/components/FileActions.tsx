@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef } from 'react'
 import { EXAM_MODE } from '../lib/examMode'
 import { useToast } from './ui/toastContext'
 import { t } from "../i18n/runtime"
@@ -8,7 +9,11 @@ import type { McdEditorState } from '../model/mcdReducer'
 import type { MpdSettings } from '../model/mpd'
 import { fileNameFor, serializeModel } from '../lib/persistence'
 import { exportToPng } from '../lib/exportImage'
-import { saveFileAs } from '../lib/download'
+import { saveFileAs, saveFileAsWithHandle, writeToFileHandle } from '../lib/download'
+import type { SaveFilePickerHandle } from '../lib/download'
+
+/** Mémorise le dernier fichier choisi par document pour réécrire au même endroit sur Ctrl+S. */
+const savedFileHandles = new Map<string, SaveFilePickerHandle>()
 
 interface FileActionsProps {
   exportImage?: boolean
@@ -16,6 +21,8 @@ interface FileActionsProps {
   state: McdEditorState
   /** Réglages MPD (dialecte, surcharges de types), enregistrés avec le modèle. */
   mpdSettings: MpdSettings
+  /** Identifiant stable du document courant (clé du handle de sauvegarde). */
+  documentId?: string
   /** Nom du document : il nomme le fichier exporté et y est enregistré. */
   documentName: string
   /** L'export PNG capture le DOM du canvas : il faut la vue MCD affichée. */
@@ -39,6 +46,7 @@ export function FileActions({
   exportModel = true,
   state,
   mpdSettings,
+  documentId,
   documentName,
   mcdVisible,
   onNewDocument,
@@ -46,24 +54,59 @@ export function FileActions({
   useLanguage()
   const setStatus = useToast()
   const { getNodes, getEdges } = useReactFlow()
+  const savingRef = useRef(false)
 
-  const handleSave = async () => {
-    if (!exportModel) return
-    const blob = new Blob([serializeModel(state, mpdSettings, documentName)], {
-      type: 'application/json',
-    })
-    const result = await saveFileAs(fileNameFor(documentName), blob, t("Modèle Meriz"), {
-      'application/json': ['.json'],
-    })
-    if (result === 'cancelled') {
-      setStatus({ kind: 'info', text: t("Enregistrement annulé.") })
-    } else {
-      setStatus({
-        kind: 'info',
-        text: result === 'saved' ? t("Document enregistré en fichier.") : t("Document téléchargé."),
+  const handleSave = useCallback(async (forcePicker: boolean) => {
+    if (!exportModel || savingRef.current) return
+    savingRef.current = true
+    try {
+      const blob = new Blob([serializeModel(state, mpdSettings, documentName)], {
+        type: 'application/json',
       })
+      const handleKey = documentId ?? documentName
+      if (!forcePicker) {
+        const existingHandle = savedFileHandles.get(handleKey)
+        if (existingHandle) {
+          const ok = await writeToFileHandle(existingHandle, blob)
+          if (ok) {
+            setStatus({ kind: 'info', text: t("Document enregistré en fichier.") })
+            return
+          }
+          savedFileHandles.delete(handleKey)
+        }
+      }
+      const result = await saveFileAsWithHandle(fileNameFor(documentName), blob, t("Modèle Meriz"), {
+        'application/json': ['.json'],
+      })
+      if (result.status === 'cancelled') {
+        setStatus({ kind: 'info', text: t("Enregistrement annulé.") })
+      } else {
+        if (result.handle) {
+          savedFileHandles.set(handleKey, result.handle)
+        }
+        setStatus({
+          kind: 'info',
+          text: result.status === 'saved' ? t("Document enregistré en fichier.") : t("Document téléchargé."),
+        })
+      }
+    } finally {
+      savingRef.current = false
     }
-  }
+  }, [exportModel, state, mpdSettings, documentId, documentName, setStatus])
+
+  // Ctrl+S enregistre directement au même endroit (ou ouvre l'explorateur la première fois).
+  // Ctrl+Shift+S ouvre toujours l'explorateur pour choisir un nouvel emplacement.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey) return
+      if (event.key.toLowerCase() !== 's') return
+      event.preventDefault()
+      if (!exportModel) return
+      void handleSave(event.shiftKey)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [exportModel, handleSave])
 
   const handleExport = async () => {
     if (!exportImage) return
@@ -104,7 +147,7 @@ export function FileActions({
           <span>{t("Nouveau")}</span>
         </button>
       )}
-      {exportModel && <button type="button" className={buttonClass} title={t("Enregistrer une copie en fichier")} aria-label={t("Enregistrer une copie en fichier")} onClick={() => void handleSave()}><Icon name="save" /><span className="hidden md:inline">{t("Enregistrer")}</span></button>}
+      {exportModel && <button type="button" className={buttonClass} title={t("Enregistrer une copie en fichier")} aria-label={t("Enregistrer une copie en fichier")} onClick={() => void handleSave(true)}><Icon name="save" /><span className="hidden md:inline">{t("Enregistrer")}</span></button>}
       {exportImage && <button type="button" className={buttonClass} disabled={!mcdVisible} title={t("Exporter le MCD en image PNG")} aria-label={t("Exporter le MCD en image PNG")} onClick={() => void handleExport()}><Icon name="image" /><span className="hidden lg:inline">{t("Image")}</span></button>}
     </div>
   )

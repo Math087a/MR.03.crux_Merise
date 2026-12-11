@@ -23,6 +23,7 @@ interface TopBarProps {
   exportModel?: boolean
   state: McdEditorState
   mpdSettings: MpdSettings
+  documentId?: string
   documentName: string
   /** Renommage : absent quand le contenu n'est pas un document personnel. */
   onRename?: (name: string) => Promise<boolean>
@@ -75,6 +76,7 @@ export function TopBar({
   exportModel,
   state,
   mpdSettings,
+  documentId,
   documentName,
   onRename,
   onBackToDocuments,
@@ -161,6 +163,7 @@ export function TopBar({
         exportModel={exportModel}
         state={state}
         mpdSettings={mpdSettings}
+        documentId={documentId}
         documentName={documentName}
         mcdVisible={mcdVisible}
         onNewDocument={onNewDocument}
