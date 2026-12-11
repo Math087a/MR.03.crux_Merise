@@ -222,6 +222,8 @@ export const englishExtras: Readonly<Record<string, string>> = {
  "point à vérifier": "point to check", "points à vérifier": "points to check", "élément": "additional element", "éléments": "additional elements",
  "{0} {1} sur {2}": "{0} {1} out of {2}",
   "Entite": "Entity",
+  "Enregistrer sous…": "Save as…",
+  "Options d'enregistrement": "Save options",
   "Agrandir": "Zoom in",
   "Participant": "Participant",
   "Brouillon": "Draft",
