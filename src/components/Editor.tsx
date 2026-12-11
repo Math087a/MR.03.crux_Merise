@@ -444,9 +444,9 @@ export function Editor({
             )}
             {activeView === 'dictionnaire' && (
               !EXAM_MODE && state.exam && state.exam.dictionary.length > 0 && reviewMode === 'student' ? (
-                <ExamDictionaryView exam={state.exam} dispatch={dispatch} readOnly />
+                <ExamDictionaryView exam={state.exam} dispatch={dispatch} documentName={openedDocument.meta.name} readOnly />
               ) : (
-                <DictionaryView mcd={state.mcd} dispatch={dispatch} readOnly={locked} />
+                <DictionaryView mcd={state.mcd} dispatch={dispatch} documentName={openedDocument.meta.name} readOnly={locked} />
               )
             )}
 

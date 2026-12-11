@@ -55,16 +55,29 @@ function columnLetters(indexZeroBased: number): string {
   return out
 }
 
-function buildSheetXml(rows: string[][]): string {
+export interface XlsxOptions {
+  /** Indices (base 0) des colonnes centrées (ex. colonnes d'entités avec croix « X »). */
+  centeredCols?: number[]
+  /** Fige la première ligne d'en-tête au défilement (actif par défaut). */
+  freezeHeader?: boolean
+}
+
+function buildSheetXml(rows: string[][], options: XlsxOptions = {}): string {
+  const centeredSet = new Set(options.centeredCols ?? [])
+  const freezeHeader = options.freezeHeader ?? true
   const colCount = rows.reduce((max, r) => Math.max(max, r.length), 0)
   const colWidths = Array.from({ length: colCount }, (_, colIdx) => {
-    let maxLen = 10
+    let maxLen = centeredSet.has(colIdx) ? 10 : 12
     for (const row of rows) {
       const len = (row[colIdx] ?? '').length
       if (len > maxLen) maxLen = len
     }
     return Math.min(48, maxLen + 4)
   })
+
+  const sheetViewsXml = freezeHeader
+    ? '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    : ''
 
   const colsXml =
     colCount > 0
@@ -76,12 +89,14 @@ function buildSheetXml(rows: string[][]): string {
   const rowsXml = rows
     .map((row, rowIdx) => {
       const rNum = rowIdx + 1
-      const style = rowIdx === 0 ? ' s="1"' : ''
+      const isHeader = rowIdx === 0
       const cellsXml = row
         .map((cell, colIdx) => {
           const ref = `${columnLetters(colIdx)}${rNum}`
           const text = escapeXml(cell)
-          return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${text}</t></is></c>`
+          const isCentered = centeredSet.has(colIdx)
+          const styleIdx = isHeader ? (isCentered ? 3 : 1) : isCentered ? 2 : 0
+          return `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t xml:space="preserve">${text}</t></is></c>`
         })
         .join('')
       return `<row r="${rNum}">${cellsXml}</row>`
@@ -91,6 +106,7 @@ function buildSheetXml(rows: string[][]): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    sheetViewsXml +
     colsXml +
     `<sheetData>${rowsXml}</sheetData>` +
     '</worksheet>'
@@ -211,30 +227,145 @@ const WORKBOOK_RELS_XML =
 const STYLES_XML =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-  '<fonts count="2">' +
+  '<fonts count="3">' +
   '<font><sz val="11"/><name val="Calibri"/></font>' +
-  '<font><b/><sz val="11"/><name val="Calibri"/></font>' +
+  '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
+  '<font><b/><sz val="11"/><color rgb="FF1B5328"/><name val="Calibri"/></font>' +
   '</fonts>' +
   '<fills count="3">' +
   '<fill><patternFill patternType="none"/></fill>' +
   '<fill><patternFill patternType="gray125"/></fill>' +
-  '<fill><patternFill patternType="solid"><fgColor rgb="FFE4EFE7"/></patternFill></fill>' +
+  '<fill><patternFill patternType="solid"><fgColor rgb="FF1B5328"/></patternFill></fill>' +
   '</fills>' +
   '<borders count="2">' +
   '<border><left/><right/><top/><bottom/><diagonal/></border>' +
-  '<border><left/><right/><top/><bottom style="thin"><color rgb="FFB7CCC0"/></bottom><diagonal/></border>' +
+  '<border>' +
+  '<left style="thin"><color rgb="FFD0D7DE"/></left>' +
+  '<right style="thin"><color rgb="FFD0D7DE"/></right>' +
+  '<top style="thin"><color rgb="FFD0D7DE"/></top>' +
+  '<bottom style="thin"><color rgb="FFD0D7DE"/></bottom>' +
+  '<diagonal/>' +
+  '</border>' +
   '</borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2">' +
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+  '<cellXfs count="4">' +
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+  '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
   '</cellXfs>' +
   '</styleSheet>'
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
+/** Construit un nom de fichier `dictionnaire-<nom-du-doc>.<ext>` sûr pour le système de fichiers. */
+export function dictionaryFileName(documentName: string, extension: string): string {
+  const safe = documentName.replace(/[\\/:*?"<>|]/g, '-').trim()
+  const ext = extension.replace(/^\./, '')
+  return safe === '' ? `dictionnaire.${ext}` : `dictionnaire-${safe}.${ext}`
+}
+
+export interface DictionaryExportRow {
+  property: string
+  type: string
+  size: string
+  comment: string
+  owner: string | null
+  category: string
+  keyLabel?: string
+}
+
+export interface MatrixHeaderLabels {
+  property: string
+  type: string
+  size: string
+  comment: string
+}
+
+export interface TableHeaderLabels {
+  owner: string
+  category: string
+  property: string
+  type: string
+  size: string
+  key?: string
+  comment: string
+  unplaced: string
+}
+
+/**
+ * Construit les lignes du format matrice Merise :
+ * Propriété | Type | Taille | Commentaire | ENTITE_1 | ENTITE_2 | ...
+ * avec un « X » dans la colonne de l'entité / association porteuse.
+ */
+export function buildDictionaryMatrixRows(
+  items: DictionaryExportRow[],
+  owners: string[],
+  headers: MatrixHeaderLabels,
+): { rows: string[][]; centeredCols: number[] } {
+  const uniqueOwners: string[] = []
+  for (const name of owners) {
+    if (name && !uniqueOwners.includes(name)) uniqueOwners.push(name)
+  }
+  for (const item of items) {
+    if (item.owner && !uniqueOwners.includes(item.owner)) uniqueOwners.push(item.owner)
+  }
+
+  const headerRow = [headers.property, headers.type, headers.size, headers.comment, ...uniqueOwners]
+  const dataRows = items.map((item) => [
+    item.property,
+    item.type,
+    item.size,
+    item.comment,
+    ...uniqueOwners.map((owner) => (item.owner === owner ? 'X' : '')),
+  ])
+  const centeredCols = uniqueOwners.map((_, idx) => idx + 4)
+  return { rows: [headerRow, ...dataRows], centeredCols }
+}
+
+/** Construit les lignes du format tableau classique (1 colonne Porteur). */
+export function buildDictionaryTableRows(
+  items: DictionaryExportRow[],
+  headers: TableHeaderLabels,
+): string[][] {
+  const includeKey = Boolean(headers.key)
+  const headerRow = includeKey
+    ? [headers.owner, headers.category, headers.property, headers.type, headers.size, headers.key!, headers.comment]
+    : [headers.owner, headers.category, headers.property, headers.type, headers.size, headers.comment]
+
+  const dataRows = items.map((item) =>
+    includeKey
+      ? [item.owner ?? headers.unplaced, item.category, item.property, item.type, item.size, item.keyLabel ?? '', item.comment]
+      : [item.owner ?? headers.unplaced, item.category, item.property, item.type, item.size, item.comment],
+  )
+  return [headerRow, ...dataRows]
+}
+
+/** Convertit une grille de cellules en CSV point-virgule avec BOM UTF-8. */
+export function buildCsvBlob(rows: string[][]): Blob {
+  const lines = rows.map((row) =>
+    row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(';'),
+  )
+  return new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+}
+
+/** Convertit une grille de cellules en tableau Markdown (prêt pour Obsidian / docs). */
+export function buildMarkdownTableBlob(rows: string[][], centeredCols: number[] = []): Blob {
+  if (rows.length === 0) return new Blob([''], { type: 'text/markdown;charset=utf-8' })
+  const centered = new Set(centeredCols)
+  const escapeMd = (v: string) => v.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+  const header = rows[0]!
+  const sep = header.map((_, i) => (centered.has(i) ? ':---:' : '---'))
+  const lines = [
+    '| ' + header.map(escapeMd).join(' | ') + ' |',
+    '| ' + sep.join(' | ') + ' |',
+    ...rows.slice(1).map((r) => '| ' + r.map(escapeMd).join(' | ') + ' |'),
+  ]
+  return new Blob([lines.join('\n') + '\n'], { type: 'text/markdown;charset=utf-8' })
+}
+
 /** Construit un Blob `.xlsx` prêt à être téléchargé. */
-export function buildXlsxBlob(sheetName: string, rows: string[][]): Blob {
+export function buildXlsxBlob(sheetName: string, rows: string[][], options?: XlsxOptions): Blob {
   const safeSheet = escapeXml(sheetName.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Dictionnaire')
   const workbookXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -249,7 +380,7 @@ export function buildXlsxBlob(sheetName: string, rows: string[][]): Blob {
     { name: 'xl/workbook.xml', content: workbookXml },
     { name: 'xl/_rels/workbook.xml.rels', content: WORKBOOK_RELS_XML },
     { name: 'xl/styles.xml', content: STYLES_XML },
-    { name: 'xl/worksheets/sheet1.xml', content: buildSheetXml(rows) },
+    { name: 'xl/worksheets/sheet1.xml', content: buildSheetXml(rows, options) },
   ])
 
   const buffer = new ArrayBuffer(zipBytes.byteLength)

@@ -8,7 +8,18 @@ import { useLanguage } from '../lib/useLanguage'
 import { newId } from '../lib/id'
 import { copyText } from '../lib/clipboard'
 import { saveFileAs } from '../lib/download'
-import { buildXlsxBlob, XLSX_MIME } from '../lib/exportExcel'
+import {
+  buildCsvBlob,
+  buildDictionaryMatrixRows,
+  buildDictionaryTableRows,
+  buildMarkdownTableBlob,
+  buildXlsxBlob,
+  dictionaryFileName,
+  XLSX_MIME,
+} from '../lib/exportExcel'
+import type { DictionaryExportRow } from '../lib/exportExcel'
+import { DictionaryExportMenu } from './DictionaryExportMenu'
+import type { DictionaryExportFormat } from './DictionaryExportMenu'
 import { Button } from './ui/Button'
 import { Icon } from './ui/Icon'
 import { Segmented } from './ui/Segmented'
@@ -18,6 +29,7 @@ import { useToast } from './ui/toastContext'
 interface ExamDictionaryViewProps {
   exam?: ExamWork
   dispatch: Dispatch<McdAction>
+  documentName?: string
   readOnly?: boolean
 }
 
@@ -31,7 +43,7 @@ const inputClass =
  * reprend l'ergonomie Tables / Associations / Non affectées tout en
  * restant 100 % indépendant du MCD (aucun ajout automatique dans le schéma).
  */
-export function ExamDictionaryView({ exam, dispatch, readOnly = false }: ExamDictionaryViewProps) {
+export function ExamDictionaryView({ exam, dispatch, documentName = '', readOnly = false }: ExamDictionaryViewProps) {
   useLanguage()
   const toast = useToast()
   const [tab, setTab] = useState<DictionaryTab>('tables')
@@ -133,29 +145,72 @@ export function ExamDictionaryView({ exam, dispatch, readOnly = false }: ExamDic
     toast({ kind: ok ? 'info' : 'error', text: ok ? t('Dictionnaire copié.') : t('Erreur : copie impossible dans ce navigateur.') })
   }
 
-  const handleExport = async () => {
-    const res = await saveFileAs('dictionnaire.csv', new Blob(['\uFEFF' + toCsv()], { type: 'text/csv;charset=utf-8' }), t('Dictionnaire des données'), {
-      'text/csv': ['.csv'],
-    })
-    toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en .csv.'))
-  }
-
-  const handleExportExcel = async () => {
-    const rows: string[][] = [
-      [t('Groupe'), t('Catégorie'), t('Donnée / Propriété'), t('Type'), t('Taille'), t('Règle / Commentaire')],
-      ...entries.map((e) => [
-        e.ownerName ?? t('Non affectée'),
-        e.ownerKind === 'table' ? t('Entité') : e.ownerKind === 'association' ? t('Association') : t('Non affectée'),
-        e.name,
-        e.type,
-        e.size,
-        e.comment,
-      ]),
+  const handleExport = async (format: DictionaryExportFormat) => {
+    const items: DictionaryExportRow[] = entries.map((e) => ({
+      property: e.name,
+      type: e.type,
+      size: e.size,
+      comment: e.comment,
+      owner: e.ownerName ?? null,
+      category: e.ownerKind === 'table' ? t('Entité') : e.ownerKind === 'association' ? t('Association') : t('Non affectée'),
+    }))
+    const owners = [
+      ...dictTables,
+      ...dictAssociations.filter((name) => entries.some((e) => e.ownerKind === 'association' && e.ownerName === name)),
     ]
-    const res = await saveFileAs('dictionnaire.xlsx', buildXlsxBlob(t('Dictionnaire'), rows), t('Dictionnaire Excel (.xlsx)'), {
-      [XLSX_MIME]: ['.xlsx'],
+    const matrix = buildDictionaryMatrixRows(items, owners, {
+      property: t('Propriété'),
+      type: t('Type'),
+      size: t('Taille'),
+      comment: t('Commentaire'),
     })
-    toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+
+    if (format === 'matrix-xlsx') {
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'xlsx'),
+        buildXlsxBlob(t('Dictionnaire'), matrix.rows, { centeredCols: matrix.centeredCols }),
+        t('Dictionnaire Excel (.xlsx)'),
+        { [XLSX_MIME]: ['.xlsx'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+      return
+    }
+    if (format === 'table-xlsx') {
+      const tableRows = buildDictionaryTableRows(items, {
+        owner: t('Groupe'),
+        category: t('Catégorie'),
+        property: t('Donnée / Propriété'),
+        type: t('Type'),
+        size: t('Taille'),
+        comment: t('Règle / Commentaire'),
+        unplaced: t('Non affectée'),
+      })
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'xlsx'),
+        buildXlsxBlob(t('Dictionnaire'), tableRows),
+        t('Dictionnaire Excel (.xlsx)'),
+        { [XLSX_MIME]: ['.xlsx'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+      return
+    }
+    if (format === 'csv') {
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'csv'),
+        buildCsvBlob(matrix.rows),
+        t('Dictionnaire des données'),
+        { 'text/csv': ['.csv'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en .csv.'))
+      return
+    }
+    const res = await saveFileAs(
+      dictionaryFileName(documentName, 'md'),
+      buildMarkdownTableBlob(matrix.rows, matrix.centeredCols),
+      t('Dictionnaire Markdown (.md)'),
+      { 'text/markdown': ['.md'] },
+    )
+    toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Markdown (.md).'))
   }
 
   const query = search.trim().toLowerCase()
@@ -236,12 +291,7 @@ export function ExamDictionaryView({ exam, dispatch, readOnly = false }: ExamDic
           <Button size="sm" onClick={() => void handleCopy()} disabled={entries.length === 0}>
             {t('Copier')}
           </Button>
-          <Button size="sm" onClick={() => void handleExport()} disabled={entries.length === 0}>
-            {t('Exporter ce module (.csv)')}
-          </Button>
-          <Button size="sm" onClick={() => void handleExportExcel()} disabled={entries.length === 0}>
-            {t('Exporter Excel (.xlsx)')}
-          </Button>
+          <DictionaryExportMenu disabled={entries.length === 0} onExport={handleExport} />
         </div>
       </div>
 

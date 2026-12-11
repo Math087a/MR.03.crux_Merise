@@ -7,7 +7,18 @@ import { findPlacement } from '../model/queries'
 import { isIntegerType, parseSqlType } from '../model/sqlTypes'
 import { t } from '../i18n/runtime'
 import { saveFileAs } from '../lib/download'
-import { buildXlsxBlob, XLSX_MIME } from '../lib/exportExcel'
+import {
+  buildCsvBlob,
+  buildDictionaryMatrixRows,
+  buildDictionaryTableRows,
+  buildMarkdownTableBlob,
+  buildXlsxBlob,
+  dictionaryFileName,
+  XLSX_MIME,
+} from '../lib/exportExcel'
+import type { DictionaryExportRow } from '../lib/exportExcel'
+import { DictionaryExportMenu } from './DictionaryExportMenu'
+import type { DictionaryExportFormat } from './DictionaryExportMenu'
 import { useLanguage } from '../lib/useLanguage'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Button } from './ui/Button'
@@ -24,7 +35,7 @@ const cell = 'min-w-0 lg:px-3 lg:py-1.5 lg:align-middle'
 const control = 'min-h-8 min-w-0 max-w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-xs hover:border-line-strong focus:border-line-strong'
 
 /** Tableau compact : les porteurs restent distincts et le document partagé reste inchangé. */
-export function DictionaryView({ mcd, dispatch, readOnly = false }: { mcd: Mcd; dispatch: Dispatch<McdAction>; readOnly?: boolean }) {
+export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = false }: { mcd: Mcd; dispatch: Dispatch<McdAction>; documentName?: string; readOnly?: boolean }) {
   const locale = useLanguage(), toast = useToast()
   const { settings, physicalType, beginner } = useSqlTypes()
   const [tab, setTab] = useState<DictionaryTab>('tables')
@@ -99,44 +110,95 @@ export function DictionaryView({ mcd, dispatch, readOnly = false }: { mcd: Mcd; 
     }
     setPendingTable(null)
   }
-  const exportExcel = async () => {
-    const rows: string[][] = [
-      [t('Porteur'), t('Catégorie'), t('Propriété'), t('Type SQL'), t('Paramètres'), t('Clé'), t('Commentaire')],
-      ...groups.flatMap(group =>
-        group.properties.map(property => {
-          const placement = findPlacement(mcd, property.id)
-          const identifier = placement?.owner.attributes.some(a => a.propertyId === property.id && a.isIdentifier) ?? false
-          const spec = parseSqlType(physicalType(property.id, property.type, property.size))
-          const category = group.kind === 'tables' ? t('Entité') : group.kind === 'associations' ? t('Association') : t('Non affectée')
-          const params = spec
-            ? spec.length !== undefined
-              ? String(spec.length)
-              : spec.precision !== undefined
-                ? `${spec.precision},${spec.scale ?? 2}`
-                : spec.values?.length
-                  ? spec.values.join(', ')
-                  : spec.unsigned
-                    ? 'UNSIGNED'
-                    : ''
-            : property.size !== undefined
-              ? String(property.size)
-              : ''
-          return [
-            group.name,
-            category,
-            property.name,
-            spec?.name ?? String(property.type ?? ''),
-            params,
-            identifier ? t('Clé primaire') : '',
-            property.comment ?? '',
-          ]
-        }),
-      ),
+  const handleExport = async (format: DictionaryExportFormat) => {
+    const items: DictionaryExportRow[] = groups.flatMap(group =>
+      group.properties.map(property => {
+        const placement = findPlacement(mcd, property.id)
+        const identifier = placement?.owner.attributes.some(a => a.propertyId === property.id && a.isIdentifier) ?? false
+        const spec = parseSqlType(physicalType(property.id, property.type, property.size))
+        const category = group.kind === 'tables' ? t('Entité') : group.kind === 'associations' ? t('Association') : t('Non affectée')
+        const size = spec
+          ? spec.length !== undefined
+            ? String(spec.length)
+            : spec.precision !== undefined
+              ? `${spec.precision},${spec.scale ?? 2}`
+              : spec.values?.length
+                ? spec.values.join(', ')
+                : spec.unsigned
+                  ? 'UNSIGNED'
+                  : ''
+          : property.size !== undefined
+            ? String(property.size)
+            : ''
+        return {
+          property: property.name,
+          type: spec?.name ?? String(property.type ?? ''),
+          size,
+          comment: property.comment ?? '',
+          owner: group.kind === 'unplaced' ? null : group.name,
+          category,
+          keyLabel: identifier ? t('Clé primaire') : '',
+        }
+      }),
+    )
+    const owners = [
+      ...mcd.entities.map(e => e.name),
+      ...mcd.associations.filter(a => a.attributes.length > 0).map(a => a.name),
     ]
-    const res = await saveFileAs('dictionnaire.xlsx', buildXlsxBlob(t('Dictionnaire'), rows), t('Dictionnaire Excel (.xlsx)'), {
-      [XLSX_MIME]: ['.xlsx'],
+    const matrix = buildDictionaryMatrixRows(items, owners, {
+      property: t('Propriété'),
+      type: t('Type'),
+      size: t('Taille'),
+      comment: t('Commentaire'),
     })
-    toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+
+    if (format === 'matrix-xlsx') {
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'xlsx'),
+        buildXlsxBlob(t('Dictionnaire'), matrix.rows, { centeredCols: matrix.centeredCols }),
+        t('Dictionnaire Excel (.xlsx)'),
+        { [XLSX_MIME]: ['.xlsx'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+      return
+    }
+    if (format === 'table-xlsx') {
+      const tableRows = buildDictionaryTableRows(items, {
+        owner: t('Porteur'),
+        category: t('Catégorie'),
+        property: t('Propriété'),
+        type: t('Type SQL'),
+        size: t('Paramètres'),
+        key: t('Clé'),
+        comment: t('Commentaire'),
+        unplaced: t('Non affectée'),
+      })
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'xlsx'),
+        buildXlsxBlob(t('Dictionnaire'), tableRows),
+        t('Dictionnaire Excel (.xlsx)'),
+        { [XLSX_MIME]: ['.xlsx'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Excel (.xlsx).'))
+      return
+    }
+    if (format === 'csv') {
+      const res = await saveFileAs(
+        dictionaryFileName(documentName, 'csv'),
+        buildCsvBlob(matrix.rows),
+        t('Dictionnaire des données'),
+        { 'text/csv': ['.csv'] },
+      )
+      toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en .csv.'))
+      return
+    }
+    const res = await saveFileAs(
+      dictionaryFileName(documentName, 'md'),
+      buildMarkdownTableBlob(matrix.rows, matrix.centeredCols),
+      t('Dictionnaire Markdown (.md)'),
+      { 'text/markdown': ['.md'] },
+    )
+    toast(res === 'cancelled' ? t('Export annulé.') : t('Dictionnaire exporté en Markdown (.md).'))
   }
   return <section aria-label={t('Dictionnaire des données')} className="flex min-h-0 min-w-0 flex-1 flex-col">
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-2">
@@ -160,9 +222,7 @@ export function DictionaryView({ mcd, dispatch, readOnly = false }: { mcd: Mcd; 
       <label className="flex min-w-0 max-w-sm basis-48 flex-1 items-center gap-2 text-xs">{t('Rechercher')}<input type="search" value={search} onChange={e => setSearch(e.target.value)} className="min-h-8 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-2 py-1" /></label>
       <label className="flex min-w-0 items-center gap-2 text-xs">{t('Trier')}<Select className={control + ' border-line-strong bg-surface'} value={sort} onValueChange={value => setSort(value)}><option value="placement">{t('Ordre du modèle')}</option><option value="name">{t('Nom')}</option><option value="type">{t('Type SQL')}</option></Select></label>
       {!beginner && <label className="flex min-w-0 items-center gap-2 text-xs lg:ml-auto">{t('Moteur SQL')}<Select disabled={readOnly} value={settings.dialect} onValueChange={value => dispatch({ type: 'SET_DIALECT', dialect: value === 'postgresql' ? 'postgresql' : value === 'sqlserver' ? 'sqlserver' : 'mysql' })} className={control + ' border-line-strong bg-surface'}><option value="sqlserver">SQL Server (T-SQL)</option><option value="mysql">MySQL</option><option value="postgresql">PostgreSQL</option></Select></label>}
-      <Button size="sm" onClick={() => void exportExcel()} disabled={mcd.properties.length === 0} className={beginner ? 'lg:ml-auto' : ''}>
-        {t('Exporter Excel (.xlsx)')}
-      </Button>
+      <DictionaryExportMenu disabled={mcd.properties.length === 0} className={beginner ? 'lg:ml-auto' : ''} onExport={handleExport} />
     </div>
     <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4" data-dictionary-scroll>
       {tab === 'associations' && <p className="mb-3 text-xs leading-relaxed text-ink-soft">{t('Propriétés portées par les associations. Les associations sans propriété et leurs liaisons restent dans le MCD.')}</p>}
