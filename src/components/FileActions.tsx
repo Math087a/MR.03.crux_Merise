@@ -10,10 +10,7 @@ import type { MpdSettings } from '../model/mpd'
 import { fileNameFor, serializeModel } from '../lib/persistence'
 import { exportToPng } from '../lib/exportImage'
 import { saveFileAs, saveFileAsWithHandle, writeToFileHandle } from '../lib/download'
-import type { SaveFilePickerHandle } from '../lib/download'
-
-/** Mémorise le dernier fichier choisi par document pour réécrire au même endroit sur Ctrl+S. */
-const savedFileHandles = new Map<string, SaveFilePickerHandle>()
+import { deleteSavedFileHandle, getSavedFileHandle, putSavedFileHandle } from '../lib/fileHandleStore'
 
 interface FileActionsProps {
   exportImage?: boolean
@@ -85,14 +82,14 @@ export function FileActions({
       })
       const handleKey = documentId ?? documentName
       if (!forcePicker) {
-        const existingHandle = savedFileHandles.get(handleKey)
+        const existingHandle = await getSavedFileHandle(handleKey)
         if (existingHandle) {
           const ok = await writeToFileHandle(existingHandle, blob)
           if (ok) {
             setStatus({ kind: 'info', text: t("Document enregistré en fichier.") })
             return
           }
-          savedFileHandles.delete(handleKey)
+          await deleteSavedFileHandle(handleKey)
         }
       }
       const result = await saveFileAsWithHandle(fileNameFor(documentName), blob, t("Modèle Meriz"), {
@@ -102,7 +99,7 @@ export function FileActions({
         setStatus({ kind: 'info', text: t("Enregistrement annulé.") })
       } else {
         if (result.handle) {
-          savedFileHandles.set(handleKey, result.handle)
+          await putSavedFileHandle(handleKey, result.handle)
         }
         setStatus({
           kind: 'info',

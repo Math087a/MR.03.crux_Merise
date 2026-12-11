@@ -16,6 +16,8 @@ export function downloadFile(filename: string, source: Blob | string): void {
 
 /** Minimum de l'API File System Access utilisé (absente du lib DOM). */
 export interface SaveFilePickerHandle {
+  queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>
+  requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>
   createWritable: () => Promise<{
     write: (data: Blob) => Promise<void>
     close: () => Promise<void>
@@ -40,14 +42,23 @@ export interface SaveWithHandleResult {
 
 /**
  * Réécrit un Blob dans un fichier déjà choisi par l'utilisateur.
- * Renvoie false si le handle n'est plus utilisable (permission retirée,
- * fichier déplacé ou supprimé) afin que l'appelant ouvre le sélecteur.
+ * Vérifie et redemande la permission d'écriture si le handle provient
+ * d'une session précédente (IndexedDB). Renvoie false si le handle n'est
+ * plus utilisable afin que l'appelant ouvre le sélecteur.
  */
 export async function writeToFileHandle(
   handle: SaveFilePickerHandle,
   blob: Blob,
 ): Promise<boolean> {
   try {
+    if (handle.queryPermission) {
+      const perm = await handle.queryPermission({ mode: 'readwrite' })
+      if (perm !== 'granted') {
+        if (!handle.requestPermission) return false
+        const requested = await handle.requestPermission({ mode: 'readwrite' })
+        if (requested !== 'granted') return false
+      }
+    }
     const writable = await handle.createWritable()
     await writable.write(blob)
     await writable.close()
