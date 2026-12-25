@@ -20,7 +20,7 @@ Ce document decrit l'organisation architecturale et la structure des dossiers de
 ## 2. Arborescence generale du depot
 
 ```text
-merise-epsi/
+MR.03.crux_Merise/
 |-- .github/               # Pipelines d'integration continue (deploiement GitHub Pages)
 |   `-- workflows/         # Workflow de compilation et de publication web
 |-- docs/                  # Documentation technique et guides d'architecture

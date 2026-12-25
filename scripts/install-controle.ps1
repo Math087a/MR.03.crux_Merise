@@ -4,7 +4,7 @@ $appDir = Join-Path $env:LOCALAPPDATA 'Merise-EPSI-Controle'
 if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Path $appDir -Force | Out-Null }
 $iconFile = Join-Path $appDir 'favicon-controle.ico'
 try {
-  Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/Math087a/meriz-epsi/main/public/favicon-controle.ico' -OutFile $iconFile -UseBasicParsing
+  Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/Math087a/MR.03.crux_Merise/main/public/favicon-controle.ico' -OutFile $iconFile -UseBasicParsing
 } catch {}
 
 $browserPaths = @(
@@ -15,7 +15,7 @@ $browserPaths = @(
 )
 $browser = $browserPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $browser) { $browser = 'msedge.exe' }
-$url = 'https://math087a.github.io/meriz-epsi/controle/'
+$url = 'https://math087a.github.io/MR.03.crux_Merise/controle/'
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')

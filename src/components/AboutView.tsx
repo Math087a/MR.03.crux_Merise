@@ -31,12 +31,12 @@ export function AboutView() {
           <p className="mt-2 text-sm leading-6 text-ink-soft">
             {t("Adaptation et extensions EPSI par Math087a.")}{' '}
             <a
-              href="https://github.com/Math087a/meriz-epsi"
+              href="https://github.com/Math087a/MR.03.crux_Merise"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-accent-ink underline underline-offset-2 hover:text-ink"
             >
-              github.com/Math087a/meriz-epsi
+              github.com/Math087a/MR.03.crux_Merise
             </a>
           </p>
           <p className="mt-2 text-sm leading-6 text-ink-soft">

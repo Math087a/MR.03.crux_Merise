@@ -18,8 +18,8 @@ Ce guide s'adresse aux developpeurs souhaitant modifier le code source, executer
 
 ```bash
 # 1. Cloner le depot
-git clone https://github.com/Math087a/meriz-epsi.git
-cd meriz-epsi
+git clone https://github.com/Math087a/MR.03.crux_Merise.git
+cd MR.03.crux_Merise
 
 # 2. Installer les dependances
 npm install

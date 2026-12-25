@@ -1,4 +1,4 @@
-# Merise - EPSI Edition
+# MR.03.crux_Merise — Merise Edition
 
 Environnement moderne de modélisation Merise (MCD, MLD, MPD, SQL Server T-SQL) destiné aux étudiants, enseignants et développeurs souhaitant concevoir leurs bases de données directement dans le navigateur ou en application autonome.
 
@@ -10,8 +10,8 @@ Ce dépôt déploie automatiquement **deux versions complémentaires** sur GitHu
 
 | Version | Adresse d'accès | Thème visuel | À quoi elle sert |
 | :--- | :--- | :--- | :--- |
-| **Version Standard** | https://math087a.github.io/meriz-epsi/ | **Vert Sapin** | **Cours, TP et projets** : outil complet avec dictionnaire des données, MCD, héritage (X, T, XT), passage automatique en MLD, MPD, génération SQL (T-SQL, MySQL, PostgreSQL) et post-its MLD dynamique. |
-| **Version Mode Contrôle** | https://math087a.github.io/meriz-epsi/controle/ | **Rouge Contrôle** | **Évaluations et examens en classe** : identique pour dessiner le MCD et gérer le dictionnaire, l'héritage, l'import JMerise (`.mcd`) et l'export PNG, mais **toute génération automatique (MLD, MPD, SQL, code et post-its MLD dynamique) est désactivée**. Le thème rouge vif permet au surveillant de vérifier d'un coup d'œil qu'aucun outil de génération n'est utilisé. |
+| **Version Standard** | https://math087a.github.io/MR.03.crux_Merise/ | **Vert Sapin** | **Cours, TP et projets** : outil complet avec dictionnaire des données, MCD, héritage (X, T, XT), passage automatique en MLD, MPD, génération SQL (T-SQL, MySQL, PostgreSQL) et post-its MLD dynamique. |
+| **Version Mode Contrôle** | https://math087a.github.io/MR.03.crux_Merise/controle/ | **Rouge Contrôle** | **Évaluations et examens en classe** : identique pour dessiner le MCD et gérer le dictionnaire, l'héritage, l'import JMerise (`.mcd`) et l'export PNG, mais **toute génération automatique (MLD, MPD, SQL, code et post-its MLD dynamique) est désactivée**. Le thème rouge vif permet au surveillant de vérifier d'un coup d'œil qu'aucun outil de génération n'est utilisé. |
 
 ---
 
@@ -21,7 +21,7 @@ Ce dépôt déploie automatiquement **deux versions complémentaires** sur GitHu
 
 L'application est disponible immédiatement sans aucun téléchargement lourd :
 
-**Accéder à l'application : https://math087a.github.io/meriz-epsi/**
+**Accéder à l'application : https://math087a.github.io/MR.03.crux_Merise/**
 
 1. Ouvre l'adresse dans **Microsoft Edge**, **Google Chrome** ou **Brave**.
 2. Clique sur l'icône **« Installer l'application »** située tout à droite dans la barre d'adresse (ou menu 3 points -> *Applications* -> *Installer Merise EPSI Edition*).
@@ -37,12 +37,12 @@ Pour créer directement le raccourci sur votre Bureau et dans votre Menu Démarr
 
 - **Version Standard (Vert Sapin)** :
 ```cmd
-powershell -Command "irm https://raw.githubusercontent.com/Math087a/meriz-epsi/main/scripts/install.ps1 | iex"
+powershell -Command "irm https://raw.githubusercontent.com/Math087a/MR.03.crux_Merise/main/scripts/install.ps1 | iex"
 ```
 
 - **Version Mode Contrôle / Examen (Rouge Contrôle)** :
 ```cmd
-powershell -Command "irm https://raw.githubusercontent.com/Math087a/meriz-epsi/main/scripts/install-controle.ps1 | iex"
+powershell -Command "irm https://raw.githubusercontent.com/Math087a/MR.03.crux_Merise/main/scripts/install-controle.ps1 | iex"
 ```
 
 3. L'application démarre instantanément en fenêtre autonome.
@@ -69,7 +69,7 @@ L'organisation du dépôt s'inspire des principes de l'artisanat logiciel (Softw
 Consultez le document technique détaillé : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```text
-merise-epsi/
+MR.03.crux_Merise/
 |-- docs/                  # Documentation technique et principes d'architecture
 |-- examples/              # Modeles Merise et cas d'etudes pedagogiques (JSON)
 |-- public/                # Ressources statiques et manifeste PWA
@@ -98,5 +98,5 @@ Ce projet est open-source sous licence libre **GNU AGPL-3.0**. Si vous souhaitez
 
 Ce logiciel est distribué sous licence libre **GNU Affero General Public License v3 (AGPL-3.0-only)**. Consultez le fichier [LICENSE](LICENSE) pour plus de détails.
 
-- **Adaptation & extensions EPSI** : Math087a ([dépôt GitHub](https://github.com/Math087a/meriz-epsi)).
+- **Adaptation & extensions EPSI** : Math087a ([dépôt GitHub](https://github.com/Math087a/MR.03.crux_Merise)).
 - **Logiciel d'origine Meriz** : conçu et développé par Yassine Daif ([dépôt GitHub amont](https://github.com/Yassine-Daif/meriz)).
