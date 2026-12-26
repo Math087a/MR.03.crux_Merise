@@ -2,6 +2,7 @@ import { t } from "../i18n/runtime"
 import type { Leg, Mcd } from './mcd'
 import type { McdAction } from './mcdReducer'
 import { findPlacement, findProperty, resolveAttributes } from './queries'
+import { checkSqlIdentifier } from './sqlIdentifier'
 
 export interface ValidationFix {
   label: string
@@ -29,20 +30,6 @@ export function validationWarnings(problems: ValidationProblem[]): ValidationPro
 function displayName(name: string): string {
   return name.trim() === '' ? t("(sans nom)") : name.trim()
 }
-
-/** Mots réservés SQL courants (MySQL et PostgreSQL confondus). */
-const SQL_RESERVED_WORDS = new Set(
-  [
-    'add', 'all', 'alter', 'and', 'as', 'asc', 'between', 'by', 'case', 'check',
-    'column', 'constraint', 'create', 'cross', 'current_date', 'current_time',
-    'database', 'date', 'default', 'delete', 'desc', 'distinct', 'drop', 'else',
-    'end', 'exists', 'foreign', 'from', 'group', 'having', 'in', 'index', 'inner',
-    'insert', 'int', 'integer', 'into', 'is', 'join', 'key', 'left', 'like',
-    'limit', 'not', 'null', 'on', 'or', 'order', 'outer', 'primary', 'references',
-    'right', 'select', 'set', 'table', 'then', 'time', 'timestamp', 'to', 'union',
-    'unique', 'update', 'user', 'using', 'values', 'when', 'where',
-  ],
-)
 
 /**
  * Vérifie le modèle et retourne erreurs et avertissements, en français
@@ -377,24 +364,46 @@ export function validate(mcd: Mcd): ValidationProblem[] {
     }
   }
 
-  // Noms qui sont des mots réservés SQL.
-  const named: { label: string; name: string; elementId?: string }[] = [
-    ...mcd.entities.map((e) => ({ label: t("l'entité"), name: e.name, elementId: e.id })),
-    ...mcd.associations.map((a) => ({ label: t("l'association"), name: a.name, elementId: a.id })),
-    ...mcd.properties.map((p) => ({
-      label: t("la propriété"),
-      name: p.name,
-      elementId: findPlacementOwnerId(mcd, p.id),
-    })),
-  ]
-  for (const item of named) {
-    const word = item.name.trim().toLowerCase()
-    if (SQL_RESERVED_WORDS.has(word)) {
-      warning(
-        t("Le nom de {0} « {1} » est un mot réservé SQL ({2}) : il devra être renommé ou échappé.", [item.label, item.name.trim(), word.toUpperCase()]),
-        item.elementId,
-        t("Conseil : renommez-le (ex. date_commande au lieu de date) pour éviter tout conflit SQL."),
-      )
+  // Règles de nommage SQL (tirets -, espaces, chiffre en tête, accents/caractères spéciaux, mots réservés, longueur > 63).
+  const usedEntityNames = new Set(mcd.entities.map((e) => e.name.trim().toLowerCase()))
+  const usedAssocNames = new Set(mcd.associations.map((a) => a.name.trim().toLowerCase()))
+  const usedPropNames = new Set(mcd.properties.map((p) => p.name.trim().toLowerCase()))
+
+  for (const entity of mcd.entities) {
+    const issue = checkSqlIdentifier(entity.name, 'entity', usedEntityNames)
+    if (issue) {
+      warning(issue.message, entity.id, issue.hint, {
+        elementIds: [entity.id],
+        fix: {
+          label: t("Renommer en « {0} »", [issue.suggestion]),
+          actions: [{ type: 'RENAME_ENTITY', id: entity.id, name: issue.suggestion }],
+        },
+      })
+    }
+  }
+  for (const association of mcd.associations) {
+    const issue = checkSqlIdentifier(association.name, 'association', usedAssocNames)
+    if (issue) {
+      warning(issue.message, association.id, issue.hint, {
+        elementIds: [association.id],
+        fix: {
+          label: t("Renommer en « {0} »", [issue.suggestion]),
+          actions: [{ type: 'RENAME_ASSOCIATION', id: association.id, name: issue.suggestion }],
+        },
+      })
+    }
+  }
+  for (const property of mcd.properties) {
+    const issue = checkSqlIdentifier(property.name, 'property', usedPropNames)
+    if (issue) {
+      const ownerId = findPlacementOwnerId(mcd, property.id)
+      warning(issue.message, ownerId, issue.hint, {
+        ...(ownerId ? { elementIds: [ownerId] } : {}),
+        fix: {
+          label: t("Renommer en « {0} »", [issue.suggestion]),
+          actions: [{ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { name: issue.suggestion } }],
+        },
+      })
     }
   }
 

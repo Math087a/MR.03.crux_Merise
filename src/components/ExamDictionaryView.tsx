@@ -3,6 +3,7 @@ import type { Dispatch } from 'react'
 import type { McdAction } from '../model/mcdReducer'
 import type { ExamDictionaryEntry, ExamWork } from '../model/examWork'
 import { EMPTY_EXAM_WORK } from '../model/examWork'
+import { checkSqlIdentifier } from '../model/sqlIdentifier'
 import { t } from '../i18n/runtime'
 import { useLanguage } from '../lib/useLanguage'
 import { newId } from '../lib/id'
@@ -365,7 +366,9 @@ export function ExamDictionaryView({ exam, dispatch, documentName = '', readOnly
                       </td>
                     </tr>
                   ) : (
-                    group.rows.map((row) => (
+                    group.rows.map((row) => {
+                      const sqlIssue = checkSqlIdentifier(row.name, 'property')
+                      return (
                       <tr key={row.id} className="hover:bg-surface-soft">
                         <td className="border-b border-line px-2 py-1.5">
                           <input
@@ -373,9 +376,21 @@ export function ExamDictionaryView({ exam, dispatch, documentName = '', readOnly
                             value={row.name}
                             readOnly={readOnly}
                             placeholder={t('ex. nom_client')}
-                            className={inputClass + ' font-mono'}
+                            className={inputClass + ' font-mono' + (sqlIssue ? ' border-warning/70' : '')}
                             onChange={(e) => handleChangeEntry(row.id, { name: e.target.value })}
                           />
+                          {sqlIssue && !readOnly && (
+                            <button
+                              type="button"
+                              title={`${sqlIssue.message} ${sqlIssue.hint}`}
+                              onClick={() => handleChangeEntry(row.id, { name: sqlIssue.suggestion })}
+                              className="mt-1 inline-flex max-w-full items-center gap-1 rounded border border-warning/60 bg-warning-soft px-1.5 py-0.5 text-[11px] leading-tight text-ink hover:border-warning"
+                            >
+                              <span aria-hidden="true">⚠</span>
+                              <span className="truncate">{sqlIssue.shortReason}</span>
+                              <span className="shrink-0 font-mono font-semibold text-accent-ink">→ {sqlIssue.suggestion}</span>
+                            </button>
+                          )}
                         </td>
                         <td className="border-b border-line px-2 py-1.5">
                           <input
@@ -453,7 +468,8 @@ export function ExamDictionaryView({ exam, dispatch, documentName = '', readOnly
                           </td>
                         )}
                       </tr>
-                    ))
+                      )
+                    })
                   )}
                 </tbody>
               </Fragment>

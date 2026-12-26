@@ -4,6 +4,7 @@ import type { Dispatch, DragEvent } from 'react'
 import type { Mcd, Property } from '../model/mcd'
 import type { McdAction } from '../model/mcdReducer'
 import { findPlacement } from '../model/queries'
+import { checkSqlIdentifier } from '../model/sqlIdentifier'
 import { isIntegerType, parseSqlType } from '../model/sqlTypes'
 import { t } from '../i18n/runtime'
 import { saveFileAs } from '../lib/download'
@@ -233,6 +234,9 @@ export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = fa
         <thead><tr>{['Propriété', 'Type SQL', 'Paramètres', 'Clé', 'Commentaire', 'Placement', 'Actions'].map(label => <th key={label} scope="col" className={'border-b border-line bg-shell px-2 py-2 text-left text-xs font-medium text-ink-soft lg:px-3 ' + (label === 'Actions' ? 'px-1' : '')}><span className={label === 'Actions' ? 'sr-only' : ''}>{t(label)}</span></th>)}</tr></thead>
         {visibleGroups.map(group => {
           const closed = !query && collapsed.has(group.id)
+          const usedEntityNames = new Set(mcd.entities.map(e => e.name.trim().toLowerCase()))
+          const usedPropNames = new Set(mcd.properties.map(p => p.name.trim().toLowerCase()))
+          const groupSqlIssue = group.kind === 'tables' ? checkSqlIdentifier(group.name, 'entity', usedEntityNames) : null
           return <Fragment key={group.id}>
             <tbody data-dictionary-group={group.id || 'unplaced'}
               onDragOver={e => acceptDrag(e, group.id)} onDrop={e => drop(e, group.id)}
@@ -255,6 +259,18 @@ export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = fa
                   ) : (
                     <span className="min-w-0 flex-1 break-words text-sm font-semibold [overflow-wrap:anywhere]">{group.name}</span>
                   )}
+                  {groupSqlIssue && !readOnly && (
+                    <button
+                      type="button"
+                      title={`${groupSqlIssue.message} ${groupSqlIssue.hint}`}
+                      onClick={() => dispatch({ type: 'RENAME_ENTITY', id: group.id, name: groupSqlIssue.suggestion })}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-warning/60 bg-warning-soft px-1.5 py-0.5 text-[11px] font-normal text-ink hover:border-warning"
+                    >
+                      <span aria-hidden="true">⚠</span>
+                      <span>{groupSqlIssue.shortReason}</span>
+                      <span className="font-mono font-semibold text-accent-ink">→ {groupSqlIssue.suggestion}</span>
+                    </button>
+                  )}
                   <span className="shrink-0 text-xs font-normal text-ink-soft">{group.properties.length}</span>
                   {!readOnly && <><Button size="sm" variant="ghost" onClick={() => add(group.id)} aria-label={t('Ajouter une propriété dans {0}', [group.name])}><Icon name="plus" size={14} /><span className="hidden sm:inline">{t('Propriété')}</span></Button>
                     {group.kind === 'tables' && <button type="button" onClick={() => setPendingTable(group.id)} className="inline-flex min-h-8 shrink-0 items-center rounded-lg px-2 text-ink-soft hover:bg-danger-soft hover:text-danger"
@@ -267,13 +283,26 @@ export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = fa
               {!closed && group.properties.map(property => {
                 const placement = findPlacement(mcd, property.id), identifier = placement?.owner.attributes.some(a => a.propertyId === property.id && a.isIdentifier) ?? false
                 const spec = parseSqlType(physicalType(property.id, property.type, property.size))
+                const sqlIssue = checkSqlIdentifier(property.name, 'property', usedPropNames)
                 return <tr key={property.id} data-property-id={property.id} onDragOver={e => acceptDrag(e, group.id)} onDrop={e => drop(e, group.id, property.id)}
                   className="hover:bg-surface-soft [&>td]:border-b [&>td]:border-line">
                   <td className={cell}><div className="flex min-w-0 items-center gap-1">
                     {!readOnly && <button type="button" draggable aria-label={t('Déplacer {0}', [property.name])} title={t('Glisser vers un autre groupe')} className="min-h-8 shrink-0 cursor-grab rounded-lg px-1 text-ink-soft hover:bg-accent-soft"
                       onDragStart={e => { e.dataTransfer.setData(DRAG_TYPE, property.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDropTarget(null)}>⠿</button>}
-                    <input data-property-name disabled={readOnly} value={property.name} aria-label={t('Nom de la propriété {0}', [property.name])} onChange={e => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { name: e.target.value } })} className={control + ' w-full font-mono text-code'} />
-                  </div></td>
+                    <input data-property-name disabled={readOnly} value={property.name} aria-label={t('Nom de la propriété {0}', [property.name])} onChange={e => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { name: e.target.value } })} className={control + ' w-full font-mono text-code' + (sqlIssue ? ' border-warning/70' : '')} />
+                  </div>
+                  {sqlIssue && !readOnly && (
+                    <button
+                      type="button"
+                      title={`${sqlIssue.message} ${sqlIssue.hint}`}
+                      onClick={() => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { name: sqlIssue.suggestion } })}
+                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded border border-warning/60 bg-warning-soft px-1.5 py-0.5 text-[11px] leading-tight text-ink hover:border-warning"
+                    >
+                      <span aria-hidden="true">⚠</span>
+                      <span className="truncate">{sqlIssue.shortReason}</span>
+                      <span className="shrink-0 font-mono font-semibold text-accent-ink">→ {sqlIssue.suggestion}</span>
+                    </button>
+                  )}</td>
                   <td className={cell}><SqlTypeControl property={property} part="type" /></td>
                   <td className={cell}><SqlTypeControl property={property} part="parameters" /></td>
                   <td className={cell}><div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
