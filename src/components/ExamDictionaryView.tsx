@@ -305,7 +305,7 @@ export function ExamDictionaryView({ exam, dispatch, documentName = '', readOnly
                 : t('Aucune propriété non affectée. Cliquez sur « Ajouter une propriété » pour en saisir une.')}
           </div>
         ) : (
-          <table className="w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-surface text-sm">
+          <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-surface text-sm">
             <thead>
               <tr>
                 <th className="w-[24%] border-b border-line bg-shell px-3 py-2 text-left text-xs font-medium text-ink-soft">{t('Donnée / Propriété')}</th>

@@ -31,7 +31,7 @@ import { useSqlTypes } from './sqlTypesContext'
 const DRAG_TYPE = 'application/x-meriz-property'
 type DictionaryTab = 'tables' | 'associations' | 'unplaced'
 type Move = { propertyId: string; ownerId: string | null; beforeId?: string; sourceId: string | null }
-const cell = 'min-w-0 lg:px-3 lg:py-1.5 lg:align-middle'
+const cell = 'min-w-0 px-2 py-1.5 align-middle lg:px-3'
 const control = 'min-h-8 min-w-0 max-w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-xs hover:border-line-strong focus:border-line-strong'
 
 /** Tableau compact : les porteurs restent distincts et le document partagé reste inchangé. */
@@ -227,17 +227,17 @@ export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = fa
     <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4" data-dictionary-scroll>
       {tab === 'associations' && <p className="mb-3 text-xs leading-relaxed text-ink-soft">{t('Propriétés portées par les associations. Les associations sans propriété et leurs liaisons restent dans le MCD.')}</p>}
       {visibleGroups.length === 0 ? <p className="p-3 text-sm text-ink-soft">{query ? t('Aucun résultat.') : tab === 'associations' ? t('Aucune propriété portée par une association.') : t('Aucune table. Ajoutez une entité dans le MCD.')}</p> :
-      <table className="block w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-surface text-sm lg:table">
+      <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-surface text-sm">
         <caption className="sr-only">{t('Propriétés regroupées par porteur, types SQL, paramètres, clés et placement.')}</caption>
-        <colgroup className="hidden lg:table-column-group"><col className="w-[20%]" /><col className="w-[16%]" /><col className="w-[18%]" /><col className="w-[9%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[4%]" /></colgroup>
-        <thead className="hidden lg:table-header-group"><tr>{['Propriété', 'Type SQL', 'Paramètres', 'Clé', 'Commentaire', 'Placement', 'Actions'].map(label => <th key={label} scope="col" className={'border-b border-line bg-shell px-3 py-2 text-left text-xs font-medium text-ink-soft ' + (label === 'Actions' ? 'px-1' : '')}><span className={label === 'Actions' ? 'sr-only' : ''}>{t(label)}</span></th>)}</tr></thead>
+        <colgroup><col className="w-[21%]" /><col className="w-[15%]" /><col className="w-[16%]" /><col className="w-[11%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[4%]" /></colgroup>
+        <thead><tr>{['Propriété', 'Type SQL', 'Paramètres', 'Clé', 'Commentaire', 'Placement', 'Actions'].map(label => <th key={label} scope="col" className={'border-b border-line bg-shell px-2 py-2 text-left text-xs font-medium text-ink-soft lg:px-3 ' + (label === 'Actions' ? 'px-1' : '')}><span className={label === 'Actions' ? 'sr-only' : ''}>{t(label)}</span></th>)}</tr></thead>
         {visibleGroups.map(group => {
           const closed = !query && collapsed.has(group.id)
           return <Fragment key={group.id}>
-            <tbody className="block lg:table-row-group" data-dictionary-group={group.id || 'unplaced'}
+            <tbody data-dictionary-group={group.id || 'unplaced'}
               onDragOver={e => acceptDrag(e, group.id)} onDrop={e => drop(e, group.id)}
               onDragLeave={e => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDropTarget(null) }}>
-              <tr className="block lg:table-row" data-group-header><th colSpan={7} scope="rowgroup" className={'block border-b border-line bg-shell px-3 py-1.5 text-left lg:table-cell ' + (dropTarget === group.id ? 'ring-2 ring-inset ring-accent-ink' : '')}>
+              <tr data-group-header><th colSpan={7} scope="rowgroup" className={'border-b border-line bg-shell px-3 py-1.5 text-left ' + (dropTarget === group.id ? 'ring-2 ring-inset ring-accent-ink' : '')}>
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <button type="button" aria-expanded={!closed} aria-label={t('Afficher les propriétés de {0}', [group.name])}
                     onClick={() => setCollapsed(value => { const next = new Set(value); if (closed) next.delete(group.id); else next.add(group.id); return next })}
@@ -263,32 +263,32 @@ export function DictionaryView({ mcd, dispatch, documentName = '', readOnly = fa
                       aria-label={t('Supprimer l’association {0}', [group.name])} title={t('Supprimer l’association {0}', [group.name])}><Icon name="trash" size={16} /></button>}</>}
                 </div>
               </th></tr>
-              {!closed && !group.properties.length && <tr className="block lg:table-row"><td colSpan={7} className="block border-b border-line px-4 py-3 text-xs text-ink-soft lg:table-cell">{t('Aucune propriété dans ce groupe.')}</td></tr>}
+              {!closed && !group.properties.length && <tr><td colSpan={7} className="border-b border-line px-4 py-3 text-xs text-ink-soft">{t('Aucune propriété dans ce groupe.')}</td></tr>}
               {!closed && group.properties.map(property => {
                 const placement = findPlacement(mcd, property.id), identifier = placement?.owner.attributes.some(a => a.propertyId === property.id && a.isIdentifier) ?? false
                 const spec = parseSqlType(physicalType(property.id, property.type, property.size))
                 return <tr key={property.id} data-property-id={property.id} onDragOver={e => acceptDrag(e, group.id)} onDrop={e => drop(e, group.id, property.id)}
-                  className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 border-b border-line p-3 hover:bg-surface-soft lg:table-row lg:border-0 lg:p-0 [&>td]:lg:border-b [&>td]:lg:border-line">
-                  <td className={cell + ' col-span-2'}><div className="flex min-w-0 items-center gap-1">
+                  className="hover:bg-surface-soft [&>td]:border-b [&>td]:border-line">
+                  <td className={cell}><div className="flex min-w-0 items-center gap-1">
                     {!readOnly && <button type="button" draggable aria-label={t('Déplacer {0}', [property.name])} title={t('Glisser vers un autre groupe')} className="min-h-8 shrink-0 cursor-grab rounded-lg px-1 text-ink-soft hover:bg-accent-soft"
                       onDragStart={e => { e.dataTransfer.setData(DRAG_TYPE, property.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDropTarget(null)}>⠿</button>}
                     <input data-property-name disabled={readOnly} value={property.name} aria-label={t('Nom de la propriété {0}', [property.name])} onChange={e => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { name: e.target.value } })} className={control + ' w-full font-mono text-code'} />
                   </div></td>
-                  <td className={cell}><span className="mb-1 block text-xs text-ink-soft lg:hidden">{t('Type SQL')}</span><SqlTypeControl property={property} part="type" /></td>
-                  <td className={cell}><span className="mb-1 block text-xs text-ink-soft lg:hidden">{t('Paramètres')}</span><SqlTypeControl property={property} part="parameters" /></td>
-                  <td className={cell + ' col-span-2'}><div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <td className={cell}><SqlTypeControl property={property} part="type" /></td>
+                  <td className={cell}><SqlTypeControl property={property} part="parameters" /></td>
+                  <td className={cell}><div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     {placement?.kind === 'entity' ? <>
-                      <label className="inline-flex min-h-8 items-center gap-1.5 text-xs" title={t('Identifiant')}><input type="checkbox" disabled={readOnly} checked={identifier} aria-label={t('Identifiant de {0}', [property.name])} onChange={e => dispatch({ type: 'SET_ATTRIBUTE_IDENTIFIER', entityId: placement.owner.id, propertyId: property.id, isIdentifier: e.target.checked })} /><span className="lg:sr-only">{t('Identifiant')}</span><span aria-hidden="true" className="hidden font-mono text-accent-ink lg:inline">{t('clé')}</span></label>
+                      <label className="inline-flex min-h-8 items-center gap-1.5 text-xs" title={t('Identifiant')}><input type="checkbox" disabled={readOnly} checked={identifier} aria-label={t('Identifiant de {0}', [property.name])} onChange={e => dispatch({ type: 'SET_ATTRIBUTE_IDENTIFIER', entityId: placement.owner.id, propertyId: property.id, isIdentifier: e.target.checked })} /><span className="sr-only">{t('Identifiant')}</span><span aria-hidden="true" className="font-mono text-accent-ink">{t('clé')}</span></label>
                       {!beginner && identifier && spec && isIntegerType(spec.name) && <label className="inline-flex min-h-8 items-center gap-1 text-xs" title={t('Auto-incrément')}><input type="checkbox" disabled={readOnly || placement.owner.attributes.filter(a => a.isIdentifier).length !== 1} checked={(placement.owner.attributes.filter(a => a.isIdentifier).length === 1) && (settings.identity?.[property.id] ?? settings.overrides[property.id] === undefined)} aria-label={t('Auto-incrément de {0}', [property.name])} onChange={e => dispatch({ type: 'SET_IDENTITY', propertyId: property.id, value: e.target.checked })} />{t('Auto')}</label>}
-                    </> : <span className="hidden text-xs text-ink-soft lg:inline">—</span>}
+                    </> : <span className="text-xs text-ink-soft">—</span>}
                   </div></td>
-                  <td className={cell + ' col-span-2'}><span className="mb-1 block text-xs text-ink-soft lg:hidden">{t('Commentaire')}</span><input type="text" disabled={readOnly} value={property.comment ?? ''} placeholder={t('Commentaire...')} aria-label={t('Commentaire de {0}', [property.name])} onChange={e => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { comment: e.target.value || undefined } })} className={control + ' w-full text-xs'} /></td>
+                  <td className={cell}><input type="text" disabled={readOnly} value={property.comment ?? ''} placeholder={t('Commentaire...')} aria-label={t('Commentaire de {0}', [property.name])} onChange={e => dispatch({ type: 'UPDATE_PROPERTY', propertyId: property.id, patch: { comment: e.target.value || undefined } })} className={control + ' w-full text-xs'} /></td>
                   <td className={cell}><Select data-property-placement aria-label={t('Déplacer {0} vers', [property.name])} disabled={readOnly} className={control + ' w-full border-line-strong bg-surface'} value={group.id} onValueChange={value => requestMove(property.id, value || null)}>
                     <optgroup label={t('Tables')}>{groups.filter(g => g.kind === 'tables').map(target => <option key={target.id} value={target.id}>{target.name}</option>)}</optgroup>
                     <optgroup label={t('Associations')}>{groups.filter(g => g.kind === 'associations').map(target => <option key={target.id} value={target.id}>{target.name}</option>)}</optgroup>
                     <option value="">{t('Non affectées')}</option>
                   </Select></td>
-                  <td className={cell + ' flex items-center justify-end lg:table-cell lg:px-1 lg:text-center'}>{!readOnly && <button type="button" className="inline-flex min-h-8 items-center justify-center rounded-lg px-2 text-ink-soft hover:bg-danger-soft hover:text-danger" aria-label={t('Supprimer la propriété {0} du dictionnaire', [property.name])} onClick={() => { if (placement) setPendingDelete(property); else dispatch({ type: 'DELETE_PROPERTY', propertyId: property.id }) }}><Icon name="close" size={14} /></button>}</td>
+                  <td className={cell + ' px-1 text-center'}>{!readOnly && <button type="button" className="inline-flex min-h-8 items-center justify-center rounded-lg px-2 text-ink-soft hover:bg-danger-soft hover:text-danger" aria-label={t('Supprimer la propriété {0} du dictionnaire', [property.name])} onClick={() => { if (placement) setPendingDelete(property); else dispatch({ type: 'DELETE_PROPERTY', propertyId: property.id }) }}><Icon name="close" size={14} /></button>}</td>
                 </tr>
               })}
             </tbody>
